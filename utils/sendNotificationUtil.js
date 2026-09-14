@@ -2,6 +2,96 @@ const axios = require('axios');
 // For Vercel deployment, we switch to a pure JavaScript MySQL client that doesn't require native bindings, ensuring compatibility and ease of deployment.
 // const mysqlpool = require('../DifferentDatabases/MySQL');
 const mysqlpool = require('../DifferentDatabases/vercelMySQL');
+const { runDbQuery } = require('./mySqlQuery');
+
+function tokenLabel(token) {
+    if (!token) return '[empty token]';
+    return `${token.slice(0, 12)}...${token.slice(-8)}`;
+}
+
+function getExpoErrorMessage(responseData) {
+    const ticket = Array.isArray(responseData?.data)
+        ? responseData.data[0]
+        : responseData?.data;
+
+    const messages = [
+        ticket?.message,
+        ticket?.details?.message,
+        ticket?.details?.error,
+        responseData?.message,
+        responseData?.errors?.[0]?.message
+    ].filter(Boolean);
+
+    return messages.join(' | ') || 'Expo returned an unknown error';
+}
+
+function isInvalidExpoToken(responseData) {
+    const ticket = Array.isArray(responseData?.data)
+        ? responseData.data[0]
+        : responseData?.data;
+
+    const errorValues = [
+        ticket?.details?.error,
+        ticket?.message,
+        ticket?.details?.message,
+        responseData?.errors?.[0]?.message
+    ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+
+    return (
+        errorValues.includes('devicenotregistered') ||
+        errorValues.includes('not a registered') ||
+        errorValues.includes('not registered') ||
+        errorValues.includes('not a valid')
+    );
+}
+
+async function removeInvalidToken(token) {
+    try {
+        const result = await runDbQuery(
+            'DELETE FROM user_push_tokens WHERE expoPushToken = ?',
+            [token]
+        );
+
+        const affectedRows = result?.affectedRows || 0;
+
+        if (affectedRows === 0) {
+            console.warn(
+                `[DB] No token was deleted. Token was not found: ${tokenLabel(token)}`
+            );
+
+            return {
+                deleted: false,
+                message: 'Token was not found in the database'
+            };
+        }
+
+        console.log(
+            `[DB] Deleted invalid Expo token: ${tokenLabel(token)}`
+        );
+
+        return {
+            deleted: true,
+            message: 'Invalid token deleted from database'
+        };
+    } catch (error) {
+        console.error(
+            `[DB] Failed to delete invalid token ${tokenLabel(token)}:`,
+            {
+                code: error.code,
+                message: error.message,
+                sqlMessage: error.sqlMessage
+            }
+        );
+
+        return {
+            deleted: false,
+            message: `Database deletion failed: ${error.message}`
+        };
+    }
+}
 
 /**
  * Sends an Expo push notification to a user by email.
@@ -48,51 +138,76 @@ async function sendExpoNotificationByToken(token, title, body) {
                     Accept: 'application/json',
                     'Accept-Encoding': 'gzip, deflate',
                     'Content-Type': 'application/json',
-                }
+                },
+                timeout: 15000 // 15 seconds timeout
             }
         );
 
         // Get the direct ticket result object from the array
-        const ticket = response.data?.data?.[0];
-        const status = ticket?.status;
-        const success = status === 'ok';
+        const responseData = response.data;
+        const ticket = Array.isArray(responseData?.data)
+            ? responseData.data[0]
+            : responseData?.data;
 
-        // 🚨 THE DELETE LOGIC GOES HERE:
-        const details = ticket?.details;
-        // Capture any readable message Expo gives us
-        const rawMessage = 
-            ticket?.message ||
-            ticket?.details?.message || 
-            ticket?.details?.error || 
-            response.data?.errors?.[0]?.message ||
-            '';
+        // Raw message for logging purposes
+        const success = ticket?.status === 'ok';
+        const message = success
+            ? 'Sent notification successfully'
+            : getExpoErrorMessage(responseData);
 
-        if (
-            ( details && details.error === 'DeviceNotRegistered') ||
-            rawMessage.includes('DeviceNotRegistered') ||
-            rawMessage.includes('not a registered') ||
-            rawMessage.includes('is not a valid')
-        ) {
-            console.warn(`[Cleanup] Token has expired or app was uninstalled. Removing from DB: ${token}`);
-            
-            // Execute the delete query synchronously using the specific token string
-            await runDbQuery('DELETE FROM user_push_tokens WHERE expoPushToken = ?', [token]);
-            
+        console.log('[Expo] Notification response:', {
+            token: tokenLabel(token),
+            status: ticket?.status || 'missing',
+            ticketId: ticket?.id || null,
+            message,
+            response: responseData
+        });
+
+        if (isInvalidExpoToken(responseData)) {
+            const deletion = await removeInvalidToken(token);
+
             return {
                 success: false,
-                message: 'DeviceNotRegistered: Token removed from database',
-                data: response.data
+                message: `${message}. ${deletion.message}`,
+                data: responseData,
+                deleted: deletion.deleted
             };
         }
 
         return {
             success,
-            message: success ? 'Sent notification successfully' : (rawMessage || 'Expo error'),
-            data: response.data
+            message,
+            data: responseData
         };
     } catch (error) {
-        console.error('Failed to send notification:', error);
-        return { success: false, message: `Failed to send notification: ${error}` };
+        const responseData = error.response?.data;
+        const message = responseData
+            ? getExpoErrorMessage(responseData)
+            : error.message;
+
+        console.error('[Expo] Notification request failed:', {
+            token: tokenLabel(token),
+            httpStatus: error.response?.status || null,
+            message,
+            response: responseData || null
+        });
+
+        if (responseData && isInvalidExpoToken(responseData)) {
+            const deletion = await removeInvalidToken(token);
+
+            return {
+                success: false,
+                message: `${message}. ${deletion.message}`,
+                data: responseData,
+                deleted: deletion.deleted
+            };
+        }
+
+        return {
+            success: false,
+            message: `HTTP Error: ${message}`,
+            data: responseData || null
+        }; 
     }
 }
 

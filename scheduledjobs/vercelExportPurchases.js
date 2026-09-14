@@ -59,6 +59,11 @@ async function runVercelExport() {
             updatedAt: new Date(purchase.updatedAt).toLocaleString()
           });
         });
+
+        // LEFT-ALIGN 'Purchase ID' (Col A) & 'User ID' (Col B)
+        // This force ExcelJS to override the native spreadsheet number-alignment rule
+        worksheet.getColumn('A').alignment = { horizontal: 'left' };
+        worksheet.getColumn('B').alignment = { horizontal: 'left' };
         
         // Generate Excel buffer and creaate a readable stream for upload
         const buffer = await workbook.xlsx.writeBuffer();
@@ -78,7 +83,7 @@ async function runVercelExport() {
         const response = await drive.files.create({
           requestBody: {
             name: fileName,
-            parents: folderId,
+            parents: [folderId], // Must be an array to place the file in a specific folder
           },
           media: {
             mimeType: MIME_TYPE,
