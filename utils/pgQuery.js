@@ -1,5 +1,7 @@
 // For Vercel deployment, we switch to a pure JavaScript PostgreSQL client that doesn't require native bindings, ensuring compatibility and ease of deployment.
 // const pgsqlpool = require('../DifferentDatabases/postgreSQL');
+// For Drizzle ORM, we use the connection pooling provided by the Drizzle library itself, which is built on top of the 'postgres' package. This allows us to manage connections efficiently without relying on the 'pg' package's Pool class.
+// This is Legcay now. I'm using Drizzle for PostgreSQL connection pooling inside index.js. The code below is not used in the current implementation but kept for reference.
 const pgsqlpool = require('../DifferentDatabases/vercelPostgreSQL');
 
 async function runPgQuery(query, params = []) {

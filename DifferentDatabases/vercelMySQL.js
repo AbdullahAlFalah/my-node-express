@@ -1,3 +1,4 @@
+// This is Legacy now. I'm using Drizzle for PostgreSQL connection pooling inside index.js. The code below is not used in the current implementation but kept for reference.
 const mysql = require('mysql2');
 require('dotenv').config();
 

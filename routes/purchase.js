@@ -6,7 +6,7 @@ const mysqlpool = require('../DifferentDatabases/vercelMySQL');
 const authenticateToken = require('../middleware/authenticateToken'); 
 
 // POST /api/purchase
-router.post('/purchase/purchaseitems', authenticateToken, async (req, res) => {
+router.post('/api/purchase/purchaseitems', authenticateToken, async (req, res) => {
   const userId = req.user.userId; // Adjust according to the JWT payload
   const { items, currency = 'USD' } = req.body; // allow currency override, default to USD for testing
 

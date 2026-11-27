@@ -1,3 +1,4 @@
+// This is Legcay now. I'm using Drizzle for PostgreSQL connection pooling inside index.js. The code below is not used in the current implementation but kept for reference.
 const { Pool } = require('pg');
 
 // PostgreSQL Connection Pool

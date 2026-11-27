@@ -74,7 +74,7 @@ app.get('/', (req, res) => {
 });
 
 // Custom Routes Usage
-app.use('/api', purchaseRoutes);
+app.use(purchaseRoutes);
 app.use(addFundsRoutes);
 app.use(getWalletRoutes);
 app.use(sendReward);

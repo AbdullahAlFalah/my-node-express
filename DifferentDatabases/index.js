@@ -2,10 +2,10 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import * as schema from './mishmash_schema.js';
 
-const connectionString = process.env.DATABASE_URL;
+const connectionString = process.env.PG_DATABASE_URI;
 
 if (!connectionString) {
-  throw new Error('DATABASE_URL is not set');
+  throw new Error('PG_DATABASE_URI is not set');
 }
 
 const client = postgres(connectionString, {
@@ -31,3 +31,11 @@ export async function verifyDbConnection() {
 export async function closeDb() {
   await client.end({ timeout: 2 });
 }
+
+module.exports = {
+  db,
+  client,
+  verifyDbConnection,
+  closeDb,
+};
+
