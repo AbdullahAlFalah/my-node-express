@@ -1,6 +1,8 @@
-import { drizzle } from 'drizzle-orm/postgres-js';
-import postgres from 'postgres';
-import * as schema from './mishmash_schema.js';
+const { drizzle } = require('drizzle-orm/postgres-js');
+// postgres@4 is ESM-only, so under require() the factory lives on .default (postgres@3 exports it directly)
+const postgresModule = require('postgres');
+const postgres = postgresModule.default || postgresModule;
+const schema = require('./mishmash_schema');
 
 const connectionString = process.env.PG_DATABASE_URI;
 
@@ -15,9 +17,9 @@ const client = postgres(connectionString, {
   ssl: { rejectUnauthorized: false },
 });
 
-export const db = drizzle(client, { schema });
+const db = drizzle(client, { schema });
 
-export async function verifyDbConnection() {
+async function verifyDbConnection() {
   try {
     await client`SELECT 1`;
     console.log('[DB]: PostgreSQL connection successful');
@@ -28,7 +30,7 @@ export async function verifyDbConnection() {
   }
 }
 
-export async function closeDb() {
+async function closeDb() {
   await client.end({ timeout: 2 });
 }
 

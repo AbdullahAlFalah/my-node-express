@@ -1,4 +1,4 @@
-import {
+const {
   pgTable,
   pgEnum,
   serial,
@@ -13,9 +13,11 @@ import {
   timestamp,
   jsonb,
   customType,
-} from 'drizzle-orm/pg-core';
+  uniqueIndex,
+} = require('drizzle-orm/pg-core');
+const { sql } = require('drizzle-orm');
 
-export const mpaaRatingEnum = pgEnum('mpaa_rating', [
+const mpaaRatingEnum = pgEnum('mpaa_rating', [
   'G',
   'PG',
   'PG-13',
@@ -37,13 +39,13 @@ const tsvector = customType({
 
 // --- 7 Migrated Tables ---
 
-export const backgroundUpgradesAssets = pgTable('background_upgrades_assets', {
+const backgroundUpgradesAssets = pgTable('background_upgrades_assets', {
   level: integer('level').notNull(),
   assetName: varchar('assetName').notNull(),
   cdnUrl: varchar('CDN_URL').notNull(),
 });
 
-export const purchases = pgTable('purchases', {
+const purchases = pgTable('purchases', {
   purchaseId: serial('purchaseId').primaryKey(),
   userId: integer('userId').notNull(),
   items: jsonb('items').notNull(),
@@ -54,7 +56,7 @@ export const purchases = pgTable('purchases', {
   updatedAt: timestamp('updatedAt', { withTimezone: true }),
 });
 
-export const rewards = pgTable('rewards', {
+const rewards = pgTable('rewards', {
   id: serial('id').primaryKey(),
   userId: integer('userId').notNull(),
   rewardCoins: integer('rewardCoins').notNull(),
@@ -62,30 +64,33 @@ export const rewards = pgTable('rewards', {
   createdAt: timestamp('createdAt', { withTimezone: true }),
 });
 
-export const userBackgroundUpgrades = pgTable('user_background_upgrades', {
-  userId: integer('userId').notNull(),
+const userBackgroundUpgrades = pgTable('user_background_upgrades', {
+  userId: integer('userId').notNull().unique('user_background_upgrades_userid_key'),
   currentLevel: integer('currentLevel').notNull().default(0),
   ownedLevels: integer('ownedLevels'),
   upgradedAt: timestamp('upgradedAt', { withTimezone: true }),
 });
 
-export const userPushTokens = pgTable('user_push_tokens', {
-  userId: integer('userId').notNull(),
+const userPushTokens = pgTable('user_push_tokens', {
+  userId: integer('userId').notNull().unique('user_push_tokens_userid_key'),
   email: varchar('email'),
   expoPushToken: varchar('expoPushToken'),
   updatedAt: timestamp('updatedAt', { withTimezone: true }),
 });
 
-export const users = pgTable('users', {
+const users = pgTable('users', {
   idUsers: serial('idUsers').primaryKey(),
   username: varchar('username').notNull(),
   email: varchar('email').notNull(),
   password: varchar('password').notNull(),
-});
+}, (table) => [
+  // Case-insensitive uniqueness, matching MySQL's default collation behavior
+  uniqueIndex('users_email_lower_key').on(sql`lower(${table.email})`),
+]);
 
-export const wallets = pgTable('wallets', {
+const wallets = pgTable('wallets', {
   userWalletId: serial('userWalletId').primaryKey(),
-  userId: integer('userId').notNull(),
+  userId: integer('userId').notNull().unique('wallets_userid_key'),
   balance: numeric('balance').notNull().default('0.00'),
   currency: varchar('currency').notNull().default('USD'),
   status: varchar('status').notNull().default('active'),
@@ -95,7 +100,7 @@ export const wallets = pgTable('wallets', {
 
 // --- Existing Pagila Tables (without monthly payment partitions) ---
 
-export const actor = pgTable('actor', {
+const actor = pgTable('actor', {
   actorId: serial('actor_id').primaryKey(),
   firstName: text('first_name').notNull(),
   lastName: text('last_name').notNull(),
@@ -104,7 +109,7 @@ export const actor = pgTable('actor', {
     .defaultNow(),
 });
 
-export const address = pgTable('address', {
+const address = pgTable('address', {
   addressId: serial('address_id').primaryKey(),
   address: text('address').notNull(),
   address2: text('address2'),
@@ -117,7 +122,7 @@ export const address = pgTable('address', {
     .defaultNow(),
 });
 
-export const category = pgTable('category', {
+const category = pgTable('category', {
   categoryId: serial('category_id').primaryKey(),
   name: text('name').notNull(),
   lastUpdate: timestamp('last_update', { withTimezone: true })
@@ -125,7 +130,7 @@ export const category = pgTable('category', {
     .defaultNow(),
 });
 
-export const city = pgTable('city', {
+const city = pgTable('city', {
   cityId: serial('city_id').primaryKey(),
   city: text('city').notNull(),
   countryId: smallint('country_id').notNull(),
@@ -134,7 +139,7 @@ export const city = pgTable('city', {
     .defaultNow(),
 });
 
-export const country = pgTable('country', {
+const country = pgTable('country', {
   countryId: serial('country_id').primaryKey(),
   country: text('country').notNull(),
   lastUpdate: timestamp('last_update', { withTimezone: true })
@@ -142,7 +147,7 @@ export const country = pgTable('country', {
     .defaultNow(),
 });
 
-export const customer = pgTable('customer', {
+const customer = pgTable('customer', {
   customerId: serial('customer_id').primaryKey(),
   storeId: smallint('store_id').notNull(),
   firstName: text('first_name').notNull(),
@@ -155,7 +160,7 @@ export const customer = pgTable('customer', {
   active: integer('active'),
 });
 
-export const film = pgTable('film', {
+const film = pgTable('film', {
   filmId: serial('film_id').primaryKey(),
   title: text('title').notNull(),
   description: text('description'),
@@ -178,7 +183,7 @@ export const film = pgTable('film', {
   fulltext: tsvector('fulltext').notNull(),
 });
 
-export const filmActor = pgTable('film_actor', {
+const filmActor = pgTable('film_actor', {
   actorId: smallint('actor_id').notNull(),
   filmId: smallint('film_id').notNull(),
   lastUpdate: timestamp('last_update', { withTimezone: true })
@@ -186,7 +191,7 @@ export const filmActor = pgTable('film_actor', {
     .defaultNow(),
 });
 
-export const filmCategory = pgTable('film_category', {
+const filmCategory = pgTable('film_category', {
   filmId: smallint('film_id').notNull(),
   categoryId: smallint('category_id').notNull(),
   lastUpdate: timestamp('last_update', { withTimezone: true })
@@ -194,7 +199,7 @@ export const filmCategory = pgTable('film_category', {
     .defaultNow(),
 });
 
-export const inventory = pgTable('inventory', {
+const inventory = pgTable('inventory', {
   inventoryId: serial('inventory_id').primaryKey(),
   filmId: smallint('film_id').notNull(),
   storeId: smallint('store_id').notNull(),
@@ -203,7 +208,7 @@ export const inventory = pgTable('inventory', {
     .defaultNow(),
 });
 
-export const language = pgTable('language', {
+const language = pgTable('language', {
   languageId: serial('language_id').primaryKey(),
   name: char('name', { length: 20 }).notNull(),
   lastUpdate: timestamp('last_update', { withTimezone: true })
@@ -211,7 +216,7 @@ export const language = pgTable('language', {
     .defaultNow(),
 });
 
-export const payment = pgTable('payment', {
+const payment = pgTable('payment', {
   paymentId: serial('payment_id').primaryKey(),
   customerId: smallint('customer_id').notNull(),
   staffId: smallint('staff_id').notNull(),
@@ -220,7 +225,7 @@ export const payment = pgTable('payment', {
   paymentDate: timestamp('payment_date', { withTimezone: true }).notNull(),
 });
 
-export const rental = pgTable('rental', {
+const rental = pgTable('rental', {
   rentalId: serial('rental_id').primaryKey(),
   rentalDate: timestamp('rental_date', { withTimezone: true }).notNull(),
   inventoryId: integer('inventory_id').notNull(),
@@ -232,7 +237,7 @@ export const rental = pgTable('rental', {
     .defaultNow(),
 });
 
-export const staff = pgTable('staff', {
+const staff = pgTable('staff', {
   staffId: serial('staff_id').primaryKey(),
   firstName: text('first_name').notNull(),
   lastName: text('last_name').notNull(),
@@ -248,7 +253,7 @@ export const staff = pgTable('staff', {
   picture: bytea('picture'),
 });
 
-export const store = pgTable('store', {
+const store = pgTable('store', {
   storeId: serial('store_id').primaryKey(),
   managerStaffId: smallint('manager_staff_id').notNull(),
   addressId: smallint('address_id').notNull(),
@@ -256,3 +261,29 @@ export const store = pgTable('store', {
     .notNull()
     .defaultNow(),
 });
+
+module.exports = {
+  mpaaRatingEnum,
+  backgroundUpgradesAssets,
+  purchases,
+  rewards,
+  userBackgroundUpgrades,
+  userPushTokens,
+  users,
+  wallets,
+  actor,
+  address,
+  category,
+  city,
+  country,
+  customer,
+  film,
+  filmActor,
+  filmCategory,
+  inventory,
+  language,
+  payment,
+  rental,
+  staff,
+  store,
+};
