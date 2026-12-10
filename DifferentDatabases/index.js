@@ -1,7 +1,6 @@
 const { drizzle } = require('drizzle-orm/postgres-js');
-// postgres@4 is ESM-only, so under require() the factory lives on .default (postgres@3 exports it directly)
-const postgresModule = require('postgres');
-const postgres = postgresModule.default || postgresModule;
+// Must stay on postgres@3: v4 is ESM-only and can't be require()d on Vercel's runtime
+const postgres = require('postgres');
 const schema = require('./mishmash_schema');
 
 const connectionString = process.env.PG_DATABASE_URI;
